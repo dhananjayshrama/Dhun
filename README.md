@@ -1,15 +1,22 @@
 # Dhun 🎵
 
-A simple music streaming app built with **React Native**, **Expo** and **TypeScript**. It fetches free, legally licensed music from the **Jamendo API**, lets you browse trending songs, search by song or artist, and play music with a mini player and a full-screen Now Playing page.
+A music streaming app built with **React Native**, **Expo** and **TypeScript**. It fetches free, legally licensed music from the **Jamendo API**. You can browse by category, search songs or artists, like songs, and play music with a mini player and a full-screen Now Playing page.
 
 ## Features
 
-- Trending songs on the Home screen
+- Home with a "Discover New Music" banner and 4 categories: Top Charts, Mood, Genres, New Releases
+- Recently Played list (saved on the device)
 - Search songs or artists
-- Play, pause, next and previous
-- Mini player that stays visible while you switch tabs
-- Full-screen Now Playing page (opens as a modal)
-- Dark theme
+- Play, pause, next, previous
+- Progress bar with tap-to-seek, and current time / total time
+- Shuffle and repeat
+- Next song starts automatically when a track ends
+- Like songs with the heart button (saved on the device)
+- Library with Playlists (built from Jamendo tags) and Liked songs
+- Profile page with Liked and Recent counters
+- Mini player that stays visible above the tab bar
+- Full-screen Now Playing page (opens as a modal) with an Up Next list
+- Dark theme with a lime-green accent, and a light Now Playing page
 - Runs on Android, iOS (via Expo Go) and web
 
 ## Tech stack
@@ -20,47 +27,50 @@ A simple music streaming app built with **React Native**, **Expo** and **TypeScr
 | Expo Router | File-based navigation |
 | TypeScript | Type safety |
 | expo-audio | Audio playback |
+| expo-linear-gradient | Gradient banner on Home |
+| @react-native-async-storage/async-storage | Saves liked songs and recent songs |
+| @expo/vector-icons (Ionicons) | Icons |
 | Jamendo API | Free music source |
-| React Context | Global player state |
+| React Context | Global player and library state |
 
 ## Project structure
 
 ```
 Dhun/
-├── app.json                 Expo config (name, icon, splash, web settings)
+├── app.json                 Expo config (name, icon, splash, permissions)
 ├── package.json             Dependencies and scripts
 ├── tsconfig.json            TypeScript settings
 ├── .gitignore               Files Git should skip
 ├── .env                     API key (not committed)
 ├── README.md                This file
 ├── assets/                  Images and icons
-├── scripts/                 Starter helper scripts (reset-project.js)
 └── src/
     ├── app/                 SCREENS (each file is a page)
-    │   ├── _layout.tsx          Root layout, wraps app in PlayerProvider
-    │   ├── player.tsx           Full-screen Now Playing page
+    │   ├── _layout.tsx          Root layout: providers + Stack
+    │   ├── player.tsx           Full-screen Now Playing page (light theme)
     │   └── (tabs)/
-    │       ├── _layout.tsx      Bottom tab bar + MiniPlayer
-    │       ├── index.tsx        Home: trending songs
-    │       └── search.tsx       Search page
+    │       ├── _layout.tsx      Custom tab bar + MiniPlayer above it
+    │       ├── index.tsx        Home
+    │       ├── search.tsx       Search
+    │       ├── library.tsx      Library (Playlists / Liked)
+    │       └── profile.tsx      Profile
     ├── components/          REUSABLE UI
-    │   ├── SongRow.tsx          One song in a list
-    │   ├── MiniPlayer.tsx       Small player bar at the bottom
-    │   ├── themed-text.tsx      Starter helper (light/dark text)
-    │   └── themed-view.tsx      Starter helper (light/dark background)
+    │   ├── SongRow.tsx          One song card
+    │   └── MiniPlayer.tsx       Small player bar
     ├── context/
-    │   └── PlayerContext.tsx    Global audio state and controls
+    │   ├── PlayerContext.tsx    Global audio state and controls
+    │   └── LibraryContext.tsx   Liked songs and recently played
     ├── services/
-    │   └── musicApi.ts          All API calls (Jamendo)
+    │   └── musicApi.ts          All Jamendo API calls
+    ├── constants/
+    │   └── colors.ts            App color palette
     ├── types/
     │   └── music.ts             The Song type
-    ├── constants/
-    │   └── theme.ts             Starter theme colors
-    └── hooks/
-        ├── use-color-scheme.ts       Starter helpers
-        ├── use-color-scheme.web.ts
-        └── use-theme.ts
+    └── utils/
+        └── time.ts              fmt(): seconds to "m:ss"
 ```
+
+Old Expo starter files (`themed-text.tsx`, `themed-view.tsx`, `hooks/`, `constants/theme.ts`) are not used by Dhun and can be deleted.
 
 ## File details
 
@@ -68,39 +78,43 @@ Dhun/
 
 | File | What it does |
 |---|---|
-| `app.json` | App name, icon, splash screen and platform settings. For web, `"output": "single"` is set so the page renders only in the browser (the audio player does not work in server rendering). |
-| `package.json` | Lists dependencies (`expo`, `expo-router`, `expo-audio`, `react-native`, ...) and scripts such as `npm start`. |
+| `app.json` | App name, icon, splash screen and platform settings. For web, `"output": "single"` is set because the audio player does not work in server rendering. |
+| `package.json` | Dependencies and scripts such as `npm start`. Expo is `~58.1.0`. |
 | `tsconfig.json` | TypeScript configuration. |
 | `.gitignore` | Tells Git to skip `node_modules`, `.expo` and `.env`. |
 | `.env` | Holds `EXPO_PUBLIC_JAMENDO_ID`. Never commit this file. |
 
 ### Screens: `src/app/`
 
-Every file here becomes a route. Each one **must** have an `export default` component, or Expo Router shows an "Element type is invalid" error.
+Every file here becomes a route. Each one **must** have an `export default` component.
 
 | File | Route | What it does |
 |---|---|---|
-| `_layout.tsx` | root | Wraps the whole app in `PlayerProvider` and sets up a `Stack` navigator. The `player` screen opens as a modal. |
-| `(tabs)/_layout.tsx` | tabs | Creates the bottom tab bar (Home and Search) and shows `MiniPlayer` above it. The folder name in brackets means it does not appear in the URL. |
-| `(tabs)/index.tsx` | `/` | Home screen. Calls `getTrending()` on load, shows a loading spinner, then lists songs with `FlatList` and `SongRow`. Tapping a song calls `playSong`. |
-| `(tabs)/search.tsx` | `/search` | Search screen. A text input calls `searchSongs()` when you press Enter and lists the results. |
-| `player.tsx` | `/player` | Now Playing page. Shows big cover art, title, artist and the prev / play-pause / next buttons. A down arrow closes it. |
+| `_layout.tsx` | root | Wraps the app in `LibraryProvider` and `PlayerProvider` (in that order), and sets up the `Stack`. `player` opens as a modal. |
+| `(tabs)/_layout.tsx` | tabs | Draws the custom bottom tab bar (Home, Search, Library, Profile) with `MiniPlayer` above it. Tabs switch with `useRouter().navigate`. |
+| `(tabs)/index.tsx` | `/` | Home: top bar, gradient banner, 4 category buttons, Recently Played, and the song list for the selected category. |
+| `(tabs)/search.tsx` | `/search` | Search box. Press Enter to search and show results. |
+| `(tabs)/library.tsx` | `/library` | Chips for Playlists and Liked. Playlist cards come from Jamendo tags. |
+| `(tabs)/profile.tsx` | `/profile` | Avatar and Liked / Recent counters. |
+| `player.tsx` | `/player` | Now Playing: cover, heart, progress bar, shuffle, prev, play/pause, next, repeat, and Up Next. |
 
 ### Components: `src/components/`
 
 | File | What it does |
 |---|---|
-| `SongRow.tsx` | One row in a song list: cover image, title and artist. Takes `song` and `onPress` props. Used on Home and Search. |
-| `MiniPlayer.tsx` | Small bar at the bottom showing the current song and a play/pause button. Tapping it opens the full player. Returns nothing when no song is playing. |
-| `themed-text.tsx`, `themed-view.tsx` | Starter helpers for light and dark mode. Not used by Dhun. Safe to delete together with `hooks/` and `constants/`. |
+| `SongRow.tsx` | One song card with cover, title, artist, duration and a play button. Props: `song`, `onPress`, `active` (lime border when playing). |
+| `MiniPlayer.tsx` | Floating bar with the current song and a play/pause button. Tapping it opens the full player. Shows nothing when no song is selected. |
 
 ### Logic
 
 | File | What it does |
 |---|---|
-| `context/PlayerContext.tsx` | The brain of the app. Creates one audio player with `useAudioPlayer`, stores the current song and queue, and exposes `playSong`, `toggle`, `next` and `prev` through the `usePlayer()` hook. Because it wraps the whole app, music keeps playing when you change tabs. |
-| `services/musicApi.ts` | The only file that talks to the internet. `getTrending()` and `searchSongs()` call Jamendo and convert each result into the app's `Song` type. To switch to another music API, only this file changes. |
-| `types/music.ts` | Defines the `Song` type used everywhere. |
+| `context/PlayerContext.tsx` | The brain of the app. One shared audio player, the current song and queue, position and duration, shuffle and repeat, seek, and auto-play next. Exposes everything through `usePlayer()`. Also enables background audio mode. |
+| `context/LibraryContext.tsx` | Liked songs and recently played list, saved with AsyncStorage (key `dhun:library`). Exposes `useLibrary()`. |
+| `services/musicApi.ts` | The only file that talks to the internet. `getTrending`, `getNewReleases`, `getByTag`, `searchSongs`. To switch to another music API, only this file changes. |
+| `constants/colors.ts` | All colors in one object `C`. Change `lime` to restyle the app. |
+| `types/music.ts` | The `Song` type. |
+| `utils/time.ts` | `fmt(seconds)` returns text like `3:25`. |
 
 ### The Song type
 
@@ -118,18 +132,23 @@ type Song = {
 ## How it works
 
 ```
-Jamendo API → musicApi.ts → Home / Search screen → SongRow
-                                      │ tap
-                                      ▼
-                             PlayerContext.playSong()
-                                      │
-                      MiniPlayer  ◄───┴───►  Player screen
+.env → musicApi.ts → Home / Search / Library → SongRow
+                                │ tap
+                                ▼
+                     PlayerContext.playSong()
+                        │            │
+                        │            └→ LibraryContext.addRecent()
+                        ▼
+                   audio player
+                        │
+        MiniPlayer ◄────┴────► Player screen
 ```
 
 1. A screen calls a function in `musicApi.ts` and gets a list of `Song` objects.
 2. The list is shown with `SongRow` components.
-3. Tapping a row calls `playSong(song, list)`. The context loads the audio URL, starts playback and remembers the list as the queue.
-4. `MiniPlayer` and the `player` screen read the same state through `usePlayer()`, so they always stay in sync.
+3. Tapping a row calls `playSong(song, list)`. The context loads the audio URL, starts playback, remembers the list as the queue and adds the song to Recently Played.
+4. `MiniPlayer` and the `player` screen read the same state through `usePlayer()`, so they stay in sync.
+5. The heart button calls `toggleFavorite`, and the Library's Liked tab reads the saved list.
 
 ## Getting started
 
@@ -145,23 +164,20 @@ Jamendo API → musicApi.ts → Home / Search screen → SongRow
 # 1. Install dependencies
 npm install
 
-# 2. Install the audio package
-npx expo install expo-audio
+# 2. Install the extra packages
+npx expo install @expo/vector-icons expo-linear-gradient @react-native-async-storage/async-storage
 
-# 3. Create a .env file in the project root
+# 3. Match all versions to Expo
+npx expo install --fix
+
+# 4. Create a .env file in the project root
 EXPO_PUBLIC_JAMENDO_ID=your_client_id
 
-# 4. Start the app (clear cache)
+# 5. Start the app (clear cache)
 npx expo start -c
 ```
 
-In `src/services/musicApi.ts`, read the key with:
-
-```ts
-const CLIENT_ID = process.env.EXPO_PUBLIC_JAMENDO_ID;
-```
-
-Then press `w` to open in the browser, or scan the QR code with Expo Go (phone and PC must be on the same Wi-Fi). If the QR code does not connect, try `npx expo start --tunnel`.
+Press `w` to open in the browser, or scan the QR code with Expo Go (phone and PC must be on the same Wi-Fi). If the QR code does not connect, try `npx expo start --tunnel`. Restart the server after editing `.env`.
 
 ### Scripts
 
@@ -171,6 +187,7 @@ Then press `w` to open in the browser, or scan the QR code with Expo Go (phone a
 | `npm run android` | Open on an Android device or emulator |
 | `npm run ios` | Open on an iOS simulator (macOS only) |
 | `npm run web` | Open in the browser |
+| `npx tsc --noEmit` | List all TypeScript errors |
 
 Always use `npx expo ...` instead of a global `expo` command.
 
@@ -178,28 +195,41 @@ Always use `npx expo ...` instead of a global `expo` command.
 
 | Problem | Fix |
 |---|---|
-| `Missing script: "dev"` | This is an Expo project. Use `npm start`. |
-| `Element type is invalid` or `missing the required default export` | A file in `src/app` is empty or has no `export default`. Check file sizes with `dir src\app /s`. |
-| Red line on an import | The imported file is empty or in the wrong folder. Save it, then run **TypeScript: Restart TS Server**. |
+| `Unable to resolve "<package>"` | Install it with `npx expo install <package>`. |
+| `Unable to resolve "../../constants/colors"` | The file is in the wrong folder. `colors.ts` must be in `src/constants/`. |
+| `Cannot find module 'ansi-escapes'` (or another module) | `node_modules` is damaged. Delete `node_modules` and `package-lock.json`, then run `npm install` again. |
+| Expo version changed to 52 | Do **not** run `npm audit fix --force`. Set `"expo": "~58.1.0"` in `package.json`, delete `node_modules` and `package-lock.json`, then `npm install`. |
+| Deleting `node_modules` fails on Windows | In PowerShell, inside the project folder: `Remove-Item -Recurse -Force node_modules`, then check with `Test-Path node_modules` (must be `False`). |
+| `Couldn't find a theme` from `BottomTabBar` | Do not use `BottomTabBar`. The custom tab bar in `(tabs)/_layout.tsx` is the fix. |
+| `Element type is invalid` or `missing the required default export` | A file in `src/app` is empty or has no `export default`. |
+| Red line in VS Code | Run **TypeScript: Restart TS Server**, or `npx tsc --noEmit` to see real errors. |
 | `Audio is not defined` | Set `"output": "single"` under `"web"` in `app.json`. |
-| Empty Home screen | Missing or wrong Jamendo `client_id`. |
+| Empty Home screen | Missing or wrong Jamendo `client_id`. Check `.env` and restart with `-c`. |
 | Legacy `expo-cli` warning | Run `npm uninstall -g expo-cli` and use `npx expo`. |
+
+Do not press Ctrl+C while `npm install` is running. It can take 4 to 5 minutes.
 
 ## Known limitations
 
 - Background playback (music continuing with the screen locked) does not work properly in Expo Go. It needs a development build.
-- There is no progress bar or seek control yet.
-- The next song does not start automatically when a track ends.
+- The progress bar supports tap-to-seek only, not dragging.
+- The Add, Share and "..." buttons on the player and the menu button on Home are not connected yet.
+- Playlists are Jamendo tag lists, not playlists you create.
 - Jamendo mainly hosts independent artists, so you will not find mainstream or Bollywood hits.
 
 ## Roadmap
 
-- [ ] Progress bar and seek
-- [ ] Auto-play next song
-- [ ] Favorites / library saved on the device
-- [ ] Playlists
-- [ ] Shuffle and repeat
-- [ ] Background playback and lock-screen controls
+- [x] Progress bar and seek (tap)
+- [x] Auto-play next song
+- [x] Favorites saved on the device
+- [x] Shuffle and repeat
+- [x] Redesigned Home, Now Playing and Library
+- [ ] Drag-to-seek on the progress bar
+- [ ] User-created playlists (the "+" button)
+- [ ] Real banner image and app icon
+- [ ] Error and empty states when the API fails
+- [ ] Background playback and lock-screen controls (development build)
+- [ ] Remove unused starter files
 
 ## Security note
 
