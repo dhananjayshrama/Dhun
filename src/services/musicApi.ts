@@ -1,10 +1,10 @@
 import { Song } from '../types/music';
 
-const CLIENT_ID = 'YOUR_JAMENDO_CLIENT_ID';
-const BASE = 'https://api.jamendo.com/v3.0';
+const CLIENT_ID = process.env.EXPO_PUBLIC_JAMENDO_ID ?? '';
+const BASE = 'https://api.jamendo.com/v3.0/tracks/';
 
 const toSong = (t: any): Song => ({
-  id: t.id,
+  id: String(t.id),
   title: t.name,
   artist: t.artist_name,
   cover: t.image,
@@ -12,18 +12,22 @@ const toSong = (t: any): Song => ({
   duration: t.duration,
 });
 
-export async function getTrending(): Promise<Song[]> {
-  const res = await fetch(
-    `${BASE}/tracks/?client_id=${CLIENT_ID}&format=json&limit=30&order=popularity_week&imagesize=300`
-  );
-  const json = await res.json();
-  return json.results.map(toSong);
+async function fetchTracks(params: Record<string, string>, limit = 30): Promise<Song[]> {
+  const qs = new URLSearchParams({
+    client_id: CLIENT_ID,
+    format: 'json',
+    limit: String(limit),
+    imagesize: '300',
+    audioformat: 'mp32',
+    ...params,
+  });
+  const res = await fetch(`${BASE}?${qs.toString()}`);
+  const data = await res.json();
+  return (data.results ?? []).map(toSong);
 }
 
-export async function searchSongs(query: string): Promise<Song[]> {
-  const res = await fetch(
-    `${BASE}/tracks/?client_id=${CLIENT_ID}&format=json&limit=30&search=${encodeURIComponent(query)}&imagesize=300`
-  );
-  const json = await res.json();
-  return json.results.map(toSong);
-}
+export const getTrending = () => fetchTracks({ order: 'popularity_week' });
+export const getNewReleases = () => fetchTracks({ order: 'releasedate_desc' });
+export const getByTag = (tag: string, limit = 30) =>
+  fetchTracks({ tags: tag, order: 'popularity_month' }, limit);
+export const searchSongs = (query: string) => fetchTracks({ search: query });
