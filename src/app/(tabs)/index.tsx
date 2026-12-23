@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { ScrollView, View, Text, Image, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { getTrending, getNewReleases, getByTag } from '../../services/musicApi';
 import { usePlayer } from '../../context/PlayerContext';
 import { useLibrary } from '../../context/LibraryContext';
 import SongRow from '../../components/SongRow';
+import MyMusic from '../../components/MyMusic';
 
 const CATS = [
   { key: 'top', label: 'Top Charts', icon: 'stats-chart', load: getTrending },
@@ -88,15 +89,19 @@ export default function Home() {
           </View>
         </>
       )}
-
-      {/* selected category list */}
+       <MyMusic />
+      {/* music cards */}
       <Text style={s.section}>{cat.label}</Text>
       {loading ? (
         <ActivityIndicator color={C.lime} style={{ marginTop: 24 }} />
       ) : (
-        <View style={s.list}>
-          {songs.slice(0, 15).map((song) => (
-            <SongRow key={song.id} song={song} active={current?.id === song.id} onPress={() => playSong(song, songs)} />
+        <View style={s.grid}>
+          {songs.slice(0, 14).map((song) => (
+            <Pressable key={song.id} style={s.card} onPress={() => playSong(song, songs)}>
+              <Image source={{ uri: song.cover }} style={s.cover} />
+              <Text style={[s.title, current?.id === song.id && { color: C.lime }]} numberOfLines={1}>{song.title}</Text>
+              <Text style={s.artist} numberOfLines={1}>{song.artist}</Text>
+            </Pressable>
           ))}
         </View>
       )}
@@ -128,4 +133,9 @@ const s = StyleSheet.create({
   catLabel: { color: C.sub, fontSize: 12, fontWeight: '500' },
   section: { color: C.text, fontSize: 22, fontWeight: '700', marginTop: 26, marginBottom: 12, paddingHorizontal: 16 },
   list: { paddingHorizontal: 16, gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 16, rowGap: 16 },
+  card: { width: '48%' },
+  cover: { width: '100%', aspectRatio: 1, borderRadius: 16, backgroundColor: C.card2 },
+  title: { color: C.text, fontWeight: '600', marginTop: 8 },
+  artist: { color: C.sub, fontSize: 12 },
 });
